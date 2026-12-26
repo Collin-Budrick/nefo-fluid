@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "width": 64,
+  "dtype": "float32-le",
+  "shapes": {
+    "encoder.0.weight": [
+      64,
+      12
+    ],
+    "encoder.0.bias": [
+      64
+    ],
+    "encoder.2.weight": [
+      64,
+      64
+    ],
+    "encoder.2.bias": [
+      64
+    ],
+    "levels.0.blocks.0.norm1.weight": [
+      64
+    ],
+    "levels.0.blocks.0.norm1.bias": [
+      64
+    ],
+    "levels.0.blocks.0.projection.weight": [
+      64,
+      64
+    ],
+    "levels.0.blocks.0.projection.bias": [
+      64
+    ],
+    "levels.0.blocks.0.norm2.weight": [
+      64
+    ],
+    "levels.0.blocks.0.norm2.bias": [
+      64
+    ],
+    "levels.0.blocks.0.mlp.0.weight": [
+      256,
+      64
+    ],
+    "levels.0.blocks.0.mlp.0.bias": [
+      256
+    ],
+    "levels.0.blocks.0.mlp.2.weight": [
+      64,
+      256
+    ],
+    "levels.0.blocks.0.mlp.2.bias": [
+      64
+    ],
+    "levels.0.back.weight": [
+      64,
+      64
+    ],
+    "levels.0.back.bias": [
+      64
+    ],
+    "levels.1.blocks.0.norm1.weight": [
+      64
+    ],
+    "levels.1.blocks.0.norm1.bias": [
+      64
+    ],
+    "levels.1.blocks.0.projection.weight": [
+      64,
+      64
+    ],
+    "levels.1.blocks.0.projection.bias": [
+      64
+    ],
+    "levels.1.blocks.0.norm2.weight": [
+      64
+    ],
+    "levels.1.blocks.0.norm2.bias": [
+      64
+    ],
+    "levels.1.blocks.0.mlp.0.weight": [
+      256,
+      64
+    ],
+    "levels.1.blocks.0.mlp.0.bias": [
+      256
+    ],
+    "levels.1.blocks.0.mlp.2.weight": [
+      64,
+      256
+    ],
+    "levels.1.blocks.0.mlp.2.bias": [
+      64
+    ],
+    "levels.1.back.weight": [
+      64,
+      64
+    ],
+    "levels.1.back.bias": [
+      64
+    ],
+    "head.0.weight": [
+      64
+    ],
+    "head.0.bias": [
+      64
+    ],
+    "head.1.weight": [
+      64,
+      64
+    ],
+    "head.1.bias": [
+      64
+    ],
+    "head.3.weight": [
+      2,
+      64
+    ],
+    "head.3.bias": [
+      2
+    ]
+  },
+  "steps": 6000,
+  "seed": 317,
+  "iterations": 5,
+  "bodies": true
+}

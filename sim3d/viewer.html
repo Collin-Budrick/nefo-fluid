@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nefo-fluid · 3D playback</title>
+<style>
+:root { color-scheme: dark; --accent: #6fe6ed; --hint: #95aabb; --line: #243442; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 52% 47%, #112a3d, #091521 60%, #070f18);
+  color: #f0f6fa; font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+header, footer, .row, button, .brand { display: flex; align-items: center; gap: 10px; }
+header, footer { padding: 17px clamp(15px, 3vw, 52px); background: #08111b99; }
+header { border-bottom: 1px solid var(--line); }
+footer { border-top: 1px solid var(--line); gap: 18px; }
+.brand { font-size: 21px; font-weight: 650; letter-spacing: -.06em; margin-right: 13px; }
+.brand svg { color: var(--accent); width: 31px; height: 31px; stroke-width: 2.8; }
+header .details { border-left: 1px solid #34414d; padding-left: 21px; min-width: 0; }
+h1 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+#meta, #hint { color: var(--hint); font-size: 12px; }
+#meta, h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools { margin-left: auto; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+button, select {
+  padding: 0 11px; height: 36px; background: #142330; border: 1px solid #30414f;
+  color: inherit; font: 500 13px "Segoe UI", system-ui, sans-serif; border-radius: 8px; cursor: pointer;
+}
+button { flex-shrink: 0; justify-content: center; }
+button:hover, select:hover { background: #1c3546; border-color: #50667a; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.icon { width: 36px; padding: 0; }
+#play { background: var(--accent); color: #06202b; width: 42px; height: 42px; border: 0; border-radius: 50%; }
+#play:hover { background: #a6faff; }
+#play svg { fill: currentColor; stroke: none; }
+#play[aria-label="Play"] .pause, #play[aria-label="Pause"] .start { display: none; }
+main { position: relative; min-height: 0; flex: 1; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#empty, #drop {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  padding: 20px; text-align: center; gap: 14px;
+}
+#empty svg { width: 70px; height: 70px; stroke: var(--accent); stroke-width: 1; }
+#empty strong { font-size: 22px; font-weight: 550; letter-spacing: -.03em; }
+#status { max-width: 50ch; color: var(--hint); }
+#drop { inset: 12px; border: 2px dashed var(--accent); border-radius: 12px; background: #102c40e8; color: var(--accent); font-size: 20px; pointer-events: none; }
+#hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; pointer-events: none; user-select: none; }
+#frame, time { font: 13px ui-monospace, Consolas, monospace; white-space: nowrap; }
+#frame { color: var(--hint); }
+#seek { flex: 1; min-width: 40px; cursor: pointer; margin: 0; height: 24px; appearance: none; background: transparent; }
+#seek::-webkit-slider-runnable-track { height: 5px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--pct), #30414f var(--pct)); }
+#seek::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; background: white; border-radius: 50%; margin-top: -4px; }
+#seek::-moz-range-track { background: #30414f; height: 5px; border-radius: 4px; }
+#seek::-moz-range-progress { background: var(--accent); height: 5px; }
+#seek::-moz-range-thumb { background: white; border: none; }
+@media (max-width: 680px) {
+  .brand span, #frame, .tools span, #hint { display: none; }
+  header .details { border: 0; padding: 0; }
+  header, footer { gap: 10px; padding: 12px; }
+  .brand { margin-right: 0; }
+  .tools { gap: 5px; }
+  .tools button { padding: 0; width: 34px; }
+  h1 { font-size: 14px; }
+  time { font-size: 11px; }
+  select { padding: 0 4px; }
+}
+@media (max-height: 470px) {
+  header, footer { padding-top: 6px; padding-bottom: 6px; }
+  #hint { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 11Q9 5 16 10T29 9 M3 18Q9 12 16 17T29 16 M3 25Q9 19 16 24T29 23"/></svg>
+    <span>nefo</span>
+  </div>
+  <div class="details">
+    <h1 id="name">3D fluid playback</h1>
+    <div id="meta">Particle trajectories</div>
+  </div>
+  <div class="row tools">
+    <button id="reset" class="icon" title="Reset view (R)" aria-label="Reset view" hidden>
+      <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>
+    </button>
+    <button id="full" class="icon" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+    </button>
+    <button id="open" aria-label="Open trajectory" title="Open trajectory">
+      <svg viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z"/></svg>
+      <span>Open file</span>
+    </button>
+    <input type="file" accept=".nefo" hidden id="file">
+  </div>
+</header>
+<main>
+  <canvas aria-label="Water particles in a three-dimensional tank"></canvas>
+  <div id="empty">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11 20 3l16 8v18l-16 8-16-8z M4 11l16 8 16-8M20 19v18"/><path d="M4 21c8 0 10 7 16 6s10-6 16-6" stroke-width="2.2"/></svg>
+    <strong id="prompt">Open a simulation</strong>
+    <div id="status" role="status">Drop a .nefo file here or choose one from this device.</div>
+    <button id="choose">Choose file</button>
+  </div>
+  <div id="hint" hidden>Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Space to play or pause &nbsp; · &nbsp; ← → to step</div>
+  <div id="drop" hidden>Drop a .nefo file</div>
+</main>
+<footer hidden>
+  <button id="play" aria-label="Play" title="Play or pause (Space)">
+    <svg viewBox="0 0 18 18"><path class="start" d="M4 2 16 9 4 16Z"/><path class="pause" d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>
+  </button>
+  <time id="elapsed"></time>
+  <input id="seek" type="range" aria-label="Frame" min="0" step="1" value="0">
+  <time id="duration"></time>
+  <span id="frame"></span>
+  <select id="speed" aria-label="Playback speed" title="Playback speed">
+    <option value=".1">0.1×</option>
+    <option value=".25">0.25×</option>
+    <option value=".5">0.5×</option>
+    <option value="1" selected>1×</option>
+    <option value="2">2×</option>
+    <option value="4">4×</option>
+  </select>
+</footer>
+<script>
+"use strict";
+const inlineData = /*INLINE*/null;
+const $ = id => document.getElementById(id);
+const canvas = document.querySelector("canvas");
+const footer = document.querySelector("footer");
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+let data, render, cursor = 0, playing = false, dirty = true, loadVersion = 0;
+
+function parse(buffer) {
+  const invalid = () => { throw Error("Invalid or truncated .nefo trajectory."); };
+  if (buffer.byteLength < 8) invalid();
+  const length = new DataView(buffer).getUint32(0, true);
+  if (!length || length % 4 || length > buffer.byteLength - 4) invalid();
+  const text = new TextDecoder().decode(new Uint8Array(buffer, 4, length));
+  const header = JSON.parse(text.replace(/[\0\s]+$/, ""));
+  const { count, frames, fps, size, sphere, sphereTrack, box } = header;
+  const vector = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
+  const validSphere = v => vector(v, 4) && v[3] > 0;
+  if (![count, frames].every(x => Number.isSafeInteger(x) && x > 0) ||
+      !Number.isFinite(fps) || fps <= 0 || !vector(size, 3) || size.some(x => x <= 0) ||
+      (sphere != null && !validSphere(sphere)) ||
+      (sphereTrack != null && (!Array.isArray(sphereTrack) ||
+        sphereTrack.length !== frames || !sphereTrack.every(validSphere))) ||
+      (box != null && (!vector(box, 6) || box.slice(3).some(x => x <= 0))) ||
+      buffer.byteLength !== 4 + length + 12 * count * frames) invalid();
+  const xyz = new Float32Array(buffer, 4 + length);
+  return { ...header, xyz };
+}
+
+const home = { yaw: .55, pitch: .36, zoom: 1 };
+const target = { ...home }, camera = { ...home };
+function resetView() { Object.assign(target, home); }
+function setPlaying(value) {
+  playing = value && data.frames > 1;
+  $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+function seek(frame) {
+  setPlaying(false);
+  cursor = clamp(frame, 0, data.frames - 1);
+  dirty = true;
+}
+function showStatus(title, detail) {
+  $("prompt").textContent = title;
+  $("status").textContent = detail;
+  $("empty").hidden = false;
+}
+function timeText(seconds) {
+  return Math.floor(seconds / 60) + ":" + (seconds % 60).toFixed(2).padStart(5, "0");
+}
+async function load(source) {
+  const version = ++loadVersion;
+  if (data) setPlaying(false);
+  $("hint").hidden = footer.hidden = $("reset").hidden = true;
+  showStatus("Loading simulation", "Reading particle positions…");
+  try {
+    const buffer = await source();
+    if (version !== loadVersion) return;
+    const next = parse(buffer);
+    render.setScene(next);
+    data = next;
+    cursor = 0;
+    resetView();
+    Object.assign(camera, home);
+    $("name").textContent = data.name || "3D fluid playback";
+    $("meta").textContent = [data.solver, data.count.toLocaleString() + " particles", data.fps + " fps"].filter(Boolean).join("  ·  ");
+    $("seek").max = data.frames - 1;
+    $("duration").textContent = timeText((data.frames - 1) / data.fps);
+    $("empty").hidden = true;
+    $("hint").hidden = footer.hidden = $("reset").hidden = false;
+    setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    dirty = true;
+  } catch (error) {
+    if (version !== loadVersion) return;
+    data = null;
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    $("name").textContent = "3D fluid playback";
+    $("meta").textContent = "Particle trajectories";
+    showStatus("Couldn’t open simulation", error.message);
+  }
+}
+
+// View space looks down -Z. The infinite far plane keeps the projection
+// stable as the user zooms from the full tank to individual particles.
+const vertexCommon = `
+uniform mat3 basis;
+uniform vec3 focus;
+uniform float distanceToTank;
+uniform vec2 focal;
+vec3 eye(vec3 p) { return basis * (p - focus) - vec3(0, 0, distanceToTank); }
+vec4 project(vec3 p) { return vec4(focal * p.xy, -p.z - .2, -p.z); }
+`;
+
+function program(vertex, fragment) {
+  const handle = gl.createProgram();
+  function attach(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, "#version 300 es\nprecision highp float;\n" + source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(handle, shader);
+    gl.deleteShader(shader);
+  }
+  attach(gl.VERTEX_SHADER, vertexCommon + vertex);
+  attach(gl.FRAGMENT_SHADER, fragment);
+  gl.linkProgram(handle);
+  if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(handle));
+  const uniforms = {};
+  for (let i = 0; i < gl.getProgramParameter(handle, gl.ACTIVE_UNIFORMS); i++) {
+    const name = gl.getActiveUniform(handle, i).name;
+    uniforms[name] = gl.getUniformLocation(handle, name);
+  }
+  return { handle, ...uniforms };
+}
+
+function createRenderer() {
+  // A billboard per particle, with ray/sphere intersections for correct
+  // silhouettes, normals and depth even when two particles overlap.
+  const balls = program(`
+    layout(location=0) in vec3 a;
+    layout(location=1) in vec3 b;
+    uniform float alpha;
+    uniform float radius;
+    uniform bool shadow;
+    out vec3 center, ray;
+    out vec2 uv;
+    out float height;
+    void main() {
+      vec3 position = mix(a, b, alpha);
+      height = position.y - radius;
+      center = eye(position);
+      uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+      vec2 extend = radius * (1. + (abs(center.xy) + radius) / max(.1, -center.z - radius));
+      ray = center + vec3(uv * extend, 0.);
+      vec3 floorPoint = vec3(position.x, 0., position.z) + vec3(uv.x, 0., uv.y) * radius * 2.5;
+      gl_Position = project(shadow ? eye(floorPoint) : ray);
+    }
+  `, `
+    uniform mat3 basis;
+    uniform float radius, tankHeight;
+    uniform bool shadow, obstacle;
+    in vec3 center, ray;
+    in vec2 uv;
+    in float height;
+    out vec4 frag;
+    void main() {
+      if (shadow) {
+        float falloff = max(0., 1. - dot(uv,uv));
+        frag = vec4(.002,.02,.065, .48 * falloff * falloff * exp(-max(height,0.) * .32));
+        gl_FragDepth = gl_FragCoord.z;
+        return;
+      }
+      vec3 viewDir = normalize(ray);
+      vec3 offset = center - dot(viewDir, center) * viewDir;
+      float z2 = radius * radius - dot(offset, offset);
+      if (z2 < 0.) discard;
+      vec3 normal = (-offset - sqrt(z2) * viewDir) / radius;
+      vec3 surface = center + radius * normal;
+      gl_FragDepth = 1. + .1 / surface.z;
+      vec3 light = basis * normalize(vec3(-.45, 1., .32));
+      float diffuse = max(0., dot(normal, light));
+      float sky = (transpose(basis) * normal).y;
+      float rim = pow(max(0., 1. + dot(normal,viewDir)), 3.);
+      float glint = pow(max(0., dot(normal, normalize(light - viewDir))), 44.);
+      float h = clamp(height / tankHeight, 0., 1.);
+      vec3 color = mix(vec3(.026,.24,.66), vec3(.05,.79,1.), .25 + .75 * h);
+      color *= .64 + .58 * diffuse + .18 * sky;
+      color += vec3(.13,.42,.38) * (rim + .32 * diffuse * diffuse);
+      if (obstacle) color = vec3(1.,.55,.2) * (.62 + .46 * diffuse + .19 * sky) + .18 * rim;
+      frag = vec4(color + .54 * glint, 1.);
+    }
+  `);
+  const solid = program(`
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec4 color;
+    out vec4 tint;
+    void main() { tint = color; gl_Position = project(eye(position)); }
+  `, `
+    in vec4 tint;
+    out vec4 frag;
+    void main() { frag = tint; }
+  `);
+
+  function attribute(index, components, stride=0, offset=0, divisor=0) {
+    gl.enableVertexAttribArray(index);
+    gl.vertexAttribPointer(index, components, gl.FLOAT, false, stride, offset);
+    gl.vertexAttribDivisor(index, divisor);
+  }
+  const tank = gl.createVertexArray();
+  gl.bindVertexArray(tank);
+  const mesh = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+  attribute(0, 3, 28);
+  attribute(1, 4, 28, 12);
+
+  const water = gl.createVertexArray();
+  gl.bindVertexArray(water);
+  const frames = [gl.createBuffer(), gl.createBuffer()];
+  const loaded = [-1, -1];
+  let faceCount, lineCount;
+
+  function setScene({size, box}) {
+    const [w,h,d] = size;
+    const vertices = [];
+    function quad(a,b,c,d,tint) {
+      for (const p of [a,b,c,b,c,d]) vertices.push(...p,...tint);
+    }
+    quad([0,0,0],[0,0,d],[w,0,0],[w,0,d],[.12,.235,.31,.85]);
+    if (box) {
+      const center = box.slice(0,3), half = box.slice(3);
+      for (let axis=0; axis<3; axis++) {
+        for (const sign of [-1,1]) {
+          function corner(u,v) {
+            const p = center.slice();
+            [sign,u,v].forEach((value,i) => {
+              const j = (axis + i) % 3;
+              p[j] += value * half[j];
+            });
+            return p;
+          }
+          const light = [.69, .73, .8][axis] + sign * [-.12, .32, .08][axis];
+          quad(corner(-1,-1),corner(-1,1),corner(1,-1),corner(1,1),[light,.58*light,.24*light,1]);
+        }
+      }
+    }
+    faceCount = vertices.length / 7;
+    function line(a,b,alpha) {
+      const tint = [.61,.82,.94,alpha];
+      vertices.push(...a,...tint,...b,...tint);
+    }
+    const spacing = Math.max(1, Math.round(Math.max(w,d)/16));
+    for (let x=spacing; x<w; x+=spacing) line([x,0,0],[x,0,d],.14);
+    for (let z=spacing; z<d; z+=spacing) line([0,0,z],[w,0,z],.14);
+    for (const x of [0,w]) for (const z of [0,d]) line([x,0,z],[x,h,z],.4);
+    for (const y of [0,h]) {
+      for (const x of [0,w]) line([x,y,0],[x,y,d],.5);
+      for (const z of [0,d]) line([0,y,z],[w,y,z],.5);
+    }
+    lineCount = vertices.length / 7 - faceCount;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+    loaded.fill(-1);
+  }
+
+  function draw() {
+    const {size, count, sphereTrack, xyz} = data;
+    const [w,h,d] = size;
+    const {yaw, pitch, zoom} = camera;
+    const x = Math.sin(yaw), z = Math.cos(yaw), c = Math.cos(pitch), s = Math.sin(pitch);
+    const basis = [z,-x*s,x*c, 0,c,s, -x,-z*s,z*c];
+    const focal = 2.85;
+    const aspect = canvas.width / canvas.height;
+    // Fit each projected corner to the viewport. Reserve space under the
+    // nearest edge for the controls hint, including in portrait views.
+    const focusY = h * .43;
+    let fit = 0;
+    for (const dx of [-w/2, w/2]) for (const dy of [-focusY, h-focusY]) for (const dz of [-d/2, d/2]) {
+      const side = z*dx - x*dz;
+      const front = x*dx + z*dz;
+      const up = c*dy - s*front;
+      const depth = c*front + s*dy;
+      const extent = Math.max(Math.abs(side) / (.92*aspect), up / .91, -up / .81);
+      fit = Math.max(fit, depth + focal*extent);
+    }
+    const distance = fit / zoom;
+    function use(p) {
+      gl.useProgram(p.handle);
+      gl.uniformMatrix3fv(p.basis, false, basis);
+      gl.uniform3f(p.focus, w*.5, focusY, d*.5);
+      gl.uniform2f(p.focal, focal/aspect, focal);
+      gl.uniform1f(p.distanceToTank, distance);
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    use(solid);
+    gl.bindVertexArray(tank);
+    gl.drawArrays(gl.TRIANGLES, 0, faceCount);
+    gl.drawArrays(gl.LINES, faceCount, lineCount);
+
+    const frame = Math.floor(cursor);
+    use(balls);
+    gl.bindVertexArray(water);
+    // Stream just the current pair. Adjacent frames reuse one GPU buffer.
+    for (let i=0; i<2; i++) {
+      const f = Math.min(frame + i, data.frames - 1);
+      const slot = f % 2;
+      gl.bindBuffer(gl.ARRAY_BUFFER, frames[slot]);
+      if (loaded[slot] !== f) {
+        gl.bufferData(gl.ARRAY_BUFFER, xyz.subarray(f*count*3, (f+1)*count*3), gl.DYNAMIC_DRAW);
+        loaded[slot] = f;
+      }
+      attribute(i,3,0,0,1);
+    }
+    gl.uniform1f(balls.tankHeight, h);
+    gl.uniform1f(balls.alpha, cursor - frame);
+    gl.uniform1f(balls.radius, .54);
+    gl.uniform1i(balls.obstacle, false);
+    gl.uniform1i(balls.shadow, true);
+    gl.depthMask(false);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.uniform1i(balls.shadow, false);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    const sphere = sphereTrack?.[frame] ?? data.sphere;
+    if (sphere) {
+      const next = sphereTrack?.[frame + 1] ?? sphere;
+      gl.bindVertexArray(null);
+      gl.vertexAttrib3f(0, ...sphere.slice(0,3));
+      gl.vertexAttrib3f(1, ...next.slice(0,3));
+      gl.uniform1f(balls.radius, sphere[3] + (next[3] - sphere[3]) * (cursor - frame));
+      gl.uniform1i(balls.obstacle, true);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  }
+  return { setScene, draw };
+}
+
+let lastTime;
+function tick(now) {
+  const dt = Math.min(.1, (now - (lastTime ?? now)) / 1000);
+  lastTime = now;
+  if (data && $("empty").hidden) {
+    if (playing) {
+      cursor = (cursor + dt * data.fps * Number($("speed").value)) % data.frames;
+      dirty = true;
+    }
+    for (const key of Object.keys(home)) {
+      const delta = target[key] - camera[key];
+      if (Math.abs(delta) > .0001) {
+        camera[key] += delta * (1 - Math.exp(-16 * dt));
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      const last = data.frames - 1, frame = Math.min(cursor, last);
+      $("seek").value = Math.floor(frame);
+      $("seek").style.setProperty("--pct", (last ? 100*frame/last : 0) + "%");
+      $("elapsed").textContent = timeText(frame / data.fps);
+      $("frame").textContent = "Frame " + (Math.floor(frame)+1) + " / " + data.frames;
+      render.draw();
+      dirty = false;
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+new ResizeObserver(() => {
+  const dpr = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  dirty = true;
+}).observe(canvas);
+
+let pointer;
+canvas.onpointerdown = e => {
+  if (!e.isPrimary) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer = e;
+};
+canvas.onpointermove = e => {
+  if (!pointer || pointer.pointerId !== e.pointerId) return;
+  target.yaw -= (e.clientX - pointer.clientX) * .007;
+  target.pitch = clamp(target.pitch + (e.clientY - pointer.clientY) * .006, .035, 1.54);
+  pointer = e;
+};
+canvas.onlostpointercapture = () => { pointer = null; };
+canvas.onwheel = e => {
+  e.preventDefault();
+  target.zoom = clamp(target.zoom * Math.exp(-.0012 * e.deltaY), .55, 3);
+};
+$("play").onclick = () => setPlaying(!playing);
+$("seek").oninput = e => seek(Number(e.target.value));
+$("reset").onclick = resetView;
+$("full").hidden = !document.fullscreenEnabled;
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+window.onkeydown = e => {
+  if (!data || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
+  if (e.code === "Space" && e.target.tagName !== "BUTTON") setPlaying(!playing);
+  else if (e.code === "ArrowRight") seek(Math.floor(cursor) + 1);
+  else if (e.code === "ArrowLeft") seek(Math.floor(cursor) - 1);
+  else if (e.code === "Home") seek(0);
+  else if (e.code === "KeyR") resetView();
+  else return;
+  e.preventDefault();
+};
+
+function start() {
+  if (!gl) throw Error("Enable WebGL 2 in your browser to view this simulation.");
+  render = createRenderer();
+  requestAnimationFrame(tick);
+  $("choose").onclick = $("open").onclick = () => $("file").click();
+  $("file").onchange = e => {
+    const file = e.target.files[0];
+    if (file) load(() => file.arrayBuffer());
+    e.target.value = "";
+  };
+  window.ondragover = e => { e.preventDefault(); $("drop").hidden = false; };
+  window.ondragleave = e => { if (!e.relatedTarget) $("drop").hidden = true; };
+  window.ondrop = e => {
+    e.preventDefault();
+    $("drop").hidden = true;
+    const file = e.dataTransfer.files[0];
+    if (file) load(() => file.arrayBuffer());
+  };
+  const url = new URLSearchParams(location.search).get("file");
+  if (url && /^https?:$/.test(location.protocol)) {
+    load(async () => {
+      const response = await fetch(url, { mode: "same-origin" });
+      if (!response.ok) throw Error("Trajectory download failed (HTTP " + response.status + ").");
+      return response.arrayBuffer();
+    });
+  } else if (inlineData) {
+    load(() => {
+      if (Uint8Array.fromBase64) return Uint8Array.fromBase64(inlineData).buffer;
+      const binary = atob(inlineData);
+      const bytes = new Uint8Array(binary.length);
+      for (let i=0; i<binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes.buffer;
+    });
+  }
+}
+
+try { start(); }
+catch (error) {
+  $("open").hidden = $("choose").hidden = true;
+  showStatus("Viewer unavailable", error.message);
+}
+</script>
+</body>
+</html>

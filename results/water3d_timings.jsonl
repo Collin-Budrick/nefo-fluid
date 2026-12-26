@@ -1,0 +1,13 @@
+{"device": "NVIDIA GeForce RTX 4080 SUPER", "torch": "2.11.0+cu128", "warp": "1.20.1", "frames": 180, "repeats": 3}
+{"scene": "pool", "n": 20000, "k": 3, "median_ms": 1.5581, "mean_ms": 1.5528, "final_rms_speed": 0.138638, "final_rms_compression": 0.067426, "final_max_compression": 0.167014}
+{"scene": "pool", "n": 20000, "k": 5, "median_ms": 2.4787, "mean_ms": 2.4793, "final_rms_speed": 0.038067, "final_rms_compression": 0.031675, "final_max_compression": 0.10778}
+{"scene": "pool", "n": 50000, "k": 3, "median_ms": 2.3525, "mean_ms": 2.3232, "final_rms_speed": 0.156121, "final_rms_compression": 0.098478, "final_max_compression": 0.220993}
+{"scene": "pool", "n": 50000, "k": 5, "median_ms": 3.7088, "mean_ms": 3.6946, "final_rms_speed": 0.112628, "final_rms_compression": 0.046367, "final_max_compression": 0.141655}
+{"scene": "pool", "n": 100000, "k": 3, "median_ms": 4.5911, "mean_ms": 4.5551, "final_rms_speed": 0.146376, "final_rms_compression": 0.125847, "final_max_compression": 0.274733}
+{"scene": "pool", "n": 100000, "k": 5, "median_ms": 7.4569, "mean_ms": 7.4005, "final_rms_speed": 0.145911, "final_rms_compression": 0.06177, "final_max_compression": 0.170955}
+{"scene": "dam", "n": 20000, "k": 3, "median_ms": 1.6423, "mean_ms": 1.6344, "final_rms_speed": 0.241045, "final_rms_compression": 0.068704, "final_max_compression": 0.245063}
+{"scene": "dam", "n": 20000, "k": 5, "median_ms": 2.678, "mean_ms": 2.6644, "final_rms_speed": 0.283166, "final_rms_compression": 0.035444, "final_max_compression": 0.126052}
+{"scene": "dam", "n": 50000, "k": 3, "median_ms": 2.4534, "mean_ms": 2.4598, "final_rms_speed": 0.291319, "final_rms_compression": 0.105986, "final_max_compression": 0.337675}
+{"scene": "dam", "n": 50000, "k": 5, "median_ms": 3.9729, "mean_ms": 3.9598, "final_rms_speed": 0.228737, "final_rms_compression": 0.051662, "final_max_compression": 0.239531}
+{"scene": "dam", "n": 100000, "k": 3, "median_ms": 4.8103, "mean_ms": 4.7991, "final_rms_speed": 0.26704, "final_rms_compression": 0.130568, "final_max_compression": 0.656045}
+{"scene": "dam", "n": 100000, "k": 5, "median_ms": 7.7942, "mean_ms": 7.742, "final_rms_speed": 0.466803, "final_rms_compression": 0.061607, "final_max_compression": 0.214407}

@@ -2,6 +2,21 @@
 
 **Learned implicit-Euler optimizers for real-time game fluids.**
 
+## 3D water in this fork
+
+[Run the pretrained 3D model](sim3d/README.md) on CPU or CUDA. The solver uses a 3D spatial hash,
+a learned two-level graph optimizer and 92,738 parameters. There are eight scenes, including a moving
+obstacle and a buoyant sphere. You can train from scratch or export the network to WebGPU.
+
+![A dam breaking against a sphere and box in the 3D particle replay](results/water3d.png)
+
+With five iterations, the 50,000-particle dam break took **3.97 ms per simulated frame** on an RTX 4080 SUPER.
+The 100,000-particle case took 7.79 ms. These timings exclude rendering. The stock WebGPU tanks
+remain faster in their own tests. See [measurements and limits](sim3d/README.md#measurements)
+and [one-step energy comparisons](results/water_quality.md).
+
+## Upstream 2D project
+
 Can a small graph network, trained only on an energy, replace the inner solver of an implicit particle fluid
 cheaply enough to run inside a game frame?
 
